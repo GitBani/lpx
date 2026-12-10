@@ -1,4 +1,6 @@
+# To run: cmake -B build-(debug/release) -DCMAKE_BUILD_TYPE=Debug/Release && cmake --build build
 cmake_minimum_required(VERSION 3.16)
+set(CMAKE_CXX_COMPILER clang++)
 project(lpx LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)

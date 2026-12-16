@@ -44,7 +44,7 @@ public:
   using reference = std::pair<const K&, ValRef>;
   using value_type = M::value_type;
   using difference_type = std::ptrdiff_t;
-  using iterator_category = std::input_iterator_tag;
+  using iterator_category = std::input_iterator_tag; // Todo: consider making this forward iterator
 
   struct ArrowProxy {
     reference ref;

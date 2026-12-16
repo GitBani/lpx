@@ -130,6 +130,7 @@ private:
     return capacity_;
   }
 
+  // Todo: move to free function that works on all of my maps
   friend std::ostream& operator<<(std::ostream& os, const ModTombMap& map) {
     os << '{';
     size_type i{0};

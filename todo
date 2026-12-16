@@ -1,0 +1,7 @@
+- abstract probing/finding logic to private helpers
+- implement ModTombMapSimd
+- set up google benchmark with rapl reading
+- add docs
+
+- write edge case tests and apply to each map
+- update all map interfaces to match interface of std::unordered_map

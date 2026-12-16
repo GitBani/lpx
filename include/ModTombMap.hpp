@@ -82,21 +82,21 @@ public:
     return false;
   }
 
-  std::optional<V> find(const K& key) const {
+  V* find(const K& key) {
     auto [h1, h2] = split_hash(hash_key(key));
     auto i = h1 % capacity_;
 
     for (;; i = (i + 1) % capacity_) {
       if (ctrl_[i] == h2 && slots_[i].key == key) {
-        return std::optional{slots_[i].value};
+        return &slots_[i].value;
       }
       if (ctrl_[i] == k_empty) {
-        return std::nullopt;
+        return nullptr;
       }
     }
 
     // unreachable (resizing needs to implemented first)
-    return std::nullopt;
+    return nullptr;
   }
 
   std::size_t size() const { return size_; }

@@ -8,7 +8,7 @@
 template <typename M, typename K, typename V>
 concept LpxMap = requires(M m, const K& k, const V& v) {
   { m.insert(k, v) } -> std::same_as<bool>;
-  { m.find(k) } -> std::same_as<std::optional<V>>;
+  { m.find(k) } -> std::same_as<V*>;
   { m.erase(k) } -> std::same_as<bool>;
 };
 

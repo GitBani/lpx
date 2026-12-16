@@ -35,7 +35,7 @@ TYPED_TEST(CompareToStd, MatchStd) {
       auto actual = mine.find(key);
       auto expected = reference.find(key);
       if (expected == reference.end())
-        ASSERT_FALSE(actual.has_value());
+        ASSERT_EQ(actual, nullptr);
       else
         ASSERT_EQ(*actual, expected->second);
       break;

@@ -1,5 +1,6 @@
 - implement ModTombMapSimd
 - set up google benchmark with rapl reading
 - add docs
+- maybe change iterator_category to forward_iterator
 
 - write edge case tests and apply to each map

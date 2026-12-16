@@ -26,23 +26,46 @@ TYPED_TEST(CompareToStd, MatchStd) {
 
     switch (op) {
     case 0: {
-      bool actual = mine.insert(key, val);
-      auto [_, expected] = reference.insert({key, val});
-      ASSERT_EQ(actual, expected) << "insert mismatch at op " << i;
+      typename TypeParam::value_type entry{key, val};
+
+      auto [actual, actual_inserted] = mine.insert(entry);
+      auto [expected, expected_inserted] = reference.insert(entry);
+
+      ASSERT_EQ(actual_inserted, expected_inserted) << "insert mismatch at op " << i;
+      ASSERT_EQ(actual->second, expected->second) << "insert mismatch at op " << i;
       break;
     }
     case 1: {
+      // Mutable find.
       auto actual = mine.find(key);
       auto expected = reference.find(key);
-      if (expected == reference.end())
-        ASSERT_EQ(actual, nullptr);
-      else
-        ASSERT_EQ(*actual, expected->second);
+
+      ASSERT_EQ(actual == mine.end(), expected == reference.end())
+          << "mutable find mismatch at op " << i;
+
+      if (expected != reference.end())
+        ASSERT_EQ(actual->second, expected->second) << "mutable find mismatch at op " << i;
+
+      // Const find.
+      const TypeParam& const_mine = mine;
+      const auto& const_reference = reference;
+
+      auto const_actual = const_mine.find(key);
+      auto const_expected = const_reference.find(key);
+
+      ASSERT_EQ(const_actual == const_mine.end(), const_expected == const_reference.end())
+          << "const find mismatch at op " << i;
+
+      if (const_expected != const_reference.end())
+        ASSERT_EQ(const_actual->second, const_expected->second)
+            << "const find mismatch at op " << i;
+
       break;
     }
     case 2: {
-      bool actual = mine.erase(key);
-      bool expected = reference.erase(key) > 0;
+      auto actual = mine.erase(key);
+      auto expected = reference.erase(key);
+
       ASSERT_EQ(actual, expected) << "erase mismatch at op " << i;
       break;
     }

@@ -24,12 +24,25 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(googletest)
 
+# disable Highway's tests and examples
+set(HWY_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+set(HWY_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(HWY_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    highway
+    GIT_REPOSITORY https://github.com/google/highway.git
+    GIT_TAG        1.4.0
+)
+FetchContent_MakeAvailable(highway)
+
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.cpp")
 file(GLOB_RECURSE TESTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tests/*.cpp")
 
 add_library(${PROJECT_NAME}_lib INTERFACE)
 target_include_directories(${PROJECT_NAME}_lib INTERFACE ${CMAKE_SOURCE_DIR}/include)
 target_compile_options(${PROJECT_NAME}_lib INTERFACE
+  -march=native
   $<$<CONFIG:Debug>:-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion
                     -O0 -fsanitize=address,undefined -fno-omit-frame-pointer>
 )

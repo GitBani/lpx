@@ -1,0 +1,9 @@
+[submodule "baselines/abseil"]
+	path = baselines/abseil
+	url = https://github.com/abseil/abseil-cpp.git
+[submodule "baselines/ankerl_v4"]
+	path = baselines/ankerl_v4
+	url = https://github.com/martinus/unordered_dense.git
+[submodule "baselines/ankerl_v5"]
+	path = baselines/ankerl_v5
+	url = https://github.com/martinus/unordered_dense.git

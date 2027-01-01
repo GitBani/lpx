@@ -18,8 +18,11 @@ inline void octave_sizes(benchmark::Benchmark* b) {
 namespace detail {
 
 constexpr std::uint64_t kPresentRange = 0;
+constexpr std::uint64_t kPresentSeed = 1;
 constexpr std::uint64_t kAbsentRange = std::uint64_t{1} << 63;
+constexpr std::uint64_t kAbsentSeed = 2;
 constexpr std::uint64_t kSpareRange = std::uint64_t{1} << 62;
+constexpr std::uint64_t kSpareSeed = 3;
 
 inline bool const allocator_tamed = [] {
   constexpr int limit = 64 * 1024 * 1024; // 64 MiB
@@ -42,7 +45,7 @@ std::vector<Key> make_keys(std::uint64_t range, std::size_t n, std::uint64_t see
   std::vector<Key> keys;
   keys.reserve(n);
 
-  for (std::size_t i = 0; i < n; ++i) {
+  for (std::size_t i{}; i < n; ++i) {
     std::uint64_t const k = (rng() >> 2) | range;
     if constexpr (std::is_same_v<Key, std::string>) {
       keys.push_back(make_string_key(k));
@@ -63,7 +66,8 @@ std::vector<Key> make_keys(std::uint64_t range, std::size_t n, std::uint64_t see
 template <typename Map>
 void BM_Build_Destroy(benchmark::State& state) {
   auto n = static_cast<std::size_t>(state.range(0));
-  auto const present = detail::make_keys<typename Map::key_type>(detail::kPresentRange, n, 1);
+  auto const present =
+      detail::make_keys<typename Map::key_type>(detail::kPresentRange, n, detail::kPresentSeed);
 
   for (auto _ : state) {
     Map m;
@@ -71,11 +75,38 @@ void BM_Build_Destroy(benchmark::State& state) {
       m.try_emplace(k, 1);
     }
     benchmark::DoNotOptimize(m.size());
-    // m's destructor
   }
 }
 
 // find
+template <typename Map>
+void BM_Find(benchmark::State& state) {
+  auto n = static_cast<std::size_t>(state.range(0));
+  auto const present =
+      detail::make_keys<typename Map::key_type>(detail::kPresentRange, n, detail::kPresentSeed);
+  auto const absent =
+      detail::make_keys<typename Map::key_type>(detail::kAbsentRange, n, detail::kAbsentSeed);
+
+  Map m;
+  for (const auto& k : present) {
+    m.try_emplace(k, 1);
+  }
+
+  std::mt19937_64 rng(88);
+  std::uniform_int_distribution<std::size_t> pick(0, n - 1);
+  std::size_t hits = 0;
+  constexpr std::size_t num_lookups = 10'000'000;
+
+  for (auto _ : state) {
+    for (std::size_t i{}; i < num_lookups; ++i) {
+      const auto at = pick(rng);
+      const bool hit = rng() & 1;
+      hits += m.count(hit ? present[at] : absent[at]);
+    }
+    benchmark::DoNotOptimize(hits);
+  }
+}
+
 // churn
 // iterate
 // peak memory

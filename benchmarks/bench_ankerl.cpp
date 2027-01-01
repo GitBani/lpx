@@ -1,5 +1,4 @@
 #include "benches.hpp"
-#include "benchmark/registration.h"
 
 #include <ankerl/unordered_dense.h>
 #include <benchmark/benchmark.h>
@@ -12,8 +11,18 @@ BENCHMARK_TEMPLATE(BM_Build_Destroy, AnkerlU64)
     ->UseRealTime()
     ->Unit(benchmark::kNanosecond)
     ->Repetitions(reps);
-
 BENCHMARK_TEMPLATE(BM_Build_Destroy, AnkerlStr)
+    ->Apply(octave_sizes)
+    ->UseRealTime()
+    ->Unit(benchmark::kNanosecond)
+    ->Repetitions(reps);
+
+BENCHMARK_TEMPLATE(BM_Find, AnkerlU64)
+    ->Apply(octave_sizes)
+    ->UseRealTime()
+    ->Unit(benchmark::kNanosecond)
+    ->Repetitions(reps);
+BENCHMARK_TEMPLATE(BM_Find, AnkerlStr)
     ->Apply(octave_sizes)
     ->UseRealTime()
     ->Unit(benchmark::kNanosecond)

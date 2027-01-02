@@ -1,6 +1,3 @@
-# To run: 
-# cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug && cmake --build build-debug
-# cmake -B build-release -DCMAKE_BUILD_TYPE=Release && cmake --build build-release
 cmake_minimum_required(VERSION 3.16)
 set(CMAKE_CXX_COMPILER clang++)
 project(lpx LANGUAGES CXX)
@@ -59,18 +56,15 @@ include(GoogleTest)
 gtest_discover_tests(${PROJECT_NAME}_tests)
 
 # Baselines
-# --- Abseil ---
 set(ABSL_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(baselines/abseil)
 
-# --- ankerl, two isolated INTERFACE targets ---
 add_library(ankerl_v4 INTERFACE)
 target_include_directories(ankerl_v4 INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/baselines/ankerl_v4/include)
 
 add_library(ankerl_v5 INTERFACE)
 target_include_directories(ankerl_v5 INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/baselines/ankerl_v5/include)
 
-# --- one executable per library ---
 # add_executable(bench_absl benchmarks/bench_absl.cpp)
 # target_link_libraries(bench_absl PRIVATE absl::flat_hash_map benchmark::benchmark)
 

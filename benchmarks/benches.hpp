@@ -1,6 +1,8 @@
+#include "benchmark/utils.h"
 #include <benchmark/benchmark.h>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -14,6 +16,23 @@ inline void octave_sizes(benchmark::Benchmark* b) {
   for (int i = 0; i < 5; ++i)
     b->Arg(static_cast<std::int64_t>(1'000'000 * std::pow(2.0, i / 5.0)));
 }
+
+#define DECLARE_BENCHES(type)                                                                      \
+  BENCHMARK_TEMPLATE(BM_Build_Destroy, type)                                                       \
+      ->Apply(octave_sizes)                                                                        \
+      ->UseRealTime()                                                                              \
+      ->Unit(benchmark::kNanosecond)                                                               \
+      ->Repetitions(reps);                                                                         \
+  BENCHMARK_TEMPLATE(BM_Find, type)                                                                \
+      ->Apply(octave_sizes)                                                                        \
+      ->UseRealTime()                                                                              \
+      ->Unit(benchmark::kNanosecond)                                                               \
+      ->Repetitions(reps);                                                                         \
+  BENCHMARK_TEMPLATE(BM_Churn, type)                                                               \
+      ->Apply(octave_sizes)                                                                        \
+      ->UseRealTime()                                                                              \
+      ->Unit(benchmark::kNanosecond)                                                               \
+      ->Repetitions(reps)
 
 namespace detail {
 
@@ -62,7 +81,6 @@ std::vector<Key> make_keys(std::uint64_t range, std::size_t n, std::uint64_t see
 // using AbslU64 = absl::flat_hash_map<std::uint64_t, std::size_t>;
 // using AbslStr = absl::flat_hash_map<std::string, std::size_t>;
 
-// build + destroy
 template <typename Map>
 void BM_Build_Destroy(benchmark::State& state) {
   auto n = static_cast<std::size_t>(state.range(0));
@@ -78,13 +96,12 @@ void BM_Build_Destroy(benchmark::State& state) {
   }
 }
 
-// find
 template <typename Map>
 void BM_Find(benchmark::State& state) {
   auto n = static_cast<std::size_t>(state.range(0));
-  auto const present =
+  const auto present =
       detail::make_keys<typename Map::key_type>(detail::kPresentRange, n, detail::kPresentSeed);
-  auto const absent =
+  const auto absent =
       detail::make_keys<typename Map::key_type>(detail::kAbsentRange, n, detail::kAbsentSeed);
 
   Map m;
@@ -105,8 +122,40 @@ void BM_Find(benchmark::State& state) {
     }
     benchmark::DoNotOptimize(hits);
   }
+  state.SetItemsProcessed(state.iterations() * num_lookups);
 }
 
-// churn
+template <typename Map>
+void BM_Churn(benchmark::State& state) {
+  auto n = static_cast<std::size_t>(state.range(0));
+  auto present =
+      detail::make_keys<typename Map::key_type>(detail::kPresentRange, n, detail::kPresentSeed);
+  auto spare =
+      detail::make_keys<typename Map::key_type>(detail::kSpareRange, n, detail::kSpareSeed);
+
+  Map m;
+  for (const auto& k : present) {
+    m.try_emplace(k, 1);
+  }
+
+  std::mt19937_64 rng(67);
+  std::uniform_int_distribution<std::size_t> pick(0, n - 1);
+  std::size_t j{};
+  constexpr std::size_t num_ops = 10'000'000;
+
+  for (auto _ : state) {
+    for (std::size_t i{}; i < num_ops; ++i) {
+      const auto at = pick(rng);
+      m.erase(present[at]);
+      m.try_emplace(spare[j], 1);
+      std::swap(present[at], spare[j]);
+      if (++j == n)
+        j = 0;
+    }
+    benchmark::DoNotOptimize(m.size());
+  }
+  state.SetItemsProcessed(state.iterations() * num_ops);
+}
+
 // iterate
 // peak memory

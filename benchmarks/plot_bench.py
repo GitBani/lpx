@@ -8,6 +8,7 @@ Conventions (new baselines need no script changes if they follow them):
   * a map is named after its executable: bench_<name>
   * benchmarks are BM_<Experiment><MapAliasU64 | MapAliasStr>/<N>
   * the memory experiment reports a counter called peak_bytes
+  * SetItemsProcessed(iterations * ops) gives ns/op (build + destroy works without it)
 """
 import argparse
 import json
@@ -49,7 +50,7 @@ def family(label):
 
 
 def load(folder):
-    """Return {(key type, label, panel, N): median value over repetitions}."""
+    """Return two {(key type, label, panel, N): median} dicts: raw value and per-op."""
     docs = []
     for path in sorted(folder.glob("*.json")):
         try:
@@ -78,19 +79,42 @@ def load(folder):
                 value = b["peak_bytes"]
             else:
                 value = b["real_time"] * NS[b["time_unit"]]
+            if panel == "peak memory":
+                per_op = value / int(n)  # bytes per entry
+            elif b.get("items_per_second"):
+                per_op = 1e9 / b["items_per_second"]
+            else:
+                per_op = value / int(n) if panel == PANELS[0] else None
             aliases.setdefault(exe, set()).add(alias)
-            samples.setdefault((key, exe, alias, panel, int(n)), []).append(value)
+            samples.setdefault((key, exe, alias, panel, int(n)), []).append((value, per_op))
 
         for cell, values in samples.items():
             if cell in cells:
                 print(f"warning: {path.name} replaces older {source[cell]} for {cell}", file=sys.stderr)
-            cells[cell] = median(values)
+            raw, ops = zip(*values)
+            cells[cell] = (median(raw), None if None in ops else median(ops))
             source[cell] = path.name
 
-    return {
+    named = {
         (key, exe if len(aliases[exe]) == 1 else f"{exe} {alias}", panel, n): v
         for (key, exe, alias, panel, n), v in cells.items()
     }
+    return ({c: v[0] for c, v in named.items()},
+            {c: v[1] for c, v in named.items() if v[1] is not None})
+
+
+def print_table(per_op, key):
+    """ns per op (bytes per entry for memory), geomean over sizes."""
+    groups = {}
+    for (k, label, panel, _), v in per_op.items():
+        if k == key:
+            groups.setdefault((panel, label), []).append(v)
+    if not groups:
+        return
+    print(f"\n{key}: geomean over sizes")
+    for (panel, label), values in sorted(groups.items()):
+        unit = "bytes/entry" if panel == "peak memory" else "ns/op"
+        print(f"  {panel:<18}{label:<24}{geometric_mean(values):10.2f} {unit}")
 
 
 def ratios(data, key, ref):
@@ -182,7 +206,7 @@ def main():
     ap.add_argument("--ref-name", default="unordered_dense 5.5.0")
     args = ap.parse_args()
 
-    data = load(args.input)
+    data, per_op = load(args.input)
     if not data:
         sys.exit(f"no usable results in {args.input}/")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -194,6 +218,7 @@ def main():
         refs = [args.ref] if args.ref in labels else [l for l in labels if l.startswith(args.ref)]
         if len(refs) != 1:
             sys.exit(f"--ref {args.ref!r} must match exactly one of: {', '.join(labels)}")
+        print_table(per_op, key)
         plot(ratios(data, key, refs[0]), key, refs[0], args.ref_name, args.out / f"bench_{key.lower()}.png")
 
 

@@ -1,4 +1,3 @@
-#include "benchmark/utils.h"
 #include <benchmark/benchmark.h>
 
 #include <cmath>
@@ -32,9 +31,16 @@ inline void octave_sizes(benchmark::Benchmark* b) {
       ->Apply(octave_sizes)                                                                        \
       ->UseRealTime()                                                                              \
       ->Unit(benchmark::kNanosecond)                                                               \
+      ->Repetitions(reps);                                                                         \
+  BENCHMARK_TEMPLATE(BM_Iterate, type)                                                             \
+      ->Apply(octave_sizes)                                                                        \
+      ->UseRealTime()                                                                              \
+      ->Unit(benchmark::kNanosecond)                                                               \
       ->Repetitions(reps)
 
 namespace detail {
+
+constexpr std::size_t per_iter = 10'000'000;
 
 constexpr std::uint64_t kPresentRange = 0;
 constexpr std::uint64_t kPresentSeed = 1;
@@ -112,7 +118,7 @@ void BM_Find(benchmark::State& state) {
   std::mt19937_64 rng(88);
   std::uniform_int_distribution<std::size_t> pick(0, n - 1);
   std::size_t hits = 0;
-  constexpr std::size_t num_lookups = 10'000'000;
+  constexpr std::size_t num_lookups = detail::per_iter;
 
   for (auto _ : state) {
     for (std::size_t i{}; i < num_lookups; ++i) {
@@ -141,7 +147,7 @@ void BM_Churn(benchmark::State& state) {
   std::mt19937_64 rng(67);
   std::uniform_int_distribution<std::size_t> pick(0, n - 1);
   std::size_t j{};
-  constexpr std::size_t num_ops = 10'000'000;
+  constexpr std::size_t num_ops = detail::per_iter;
 
   for (auto _ : state) {
     for (std::size_t i{}; i < num_ops; ++i) {
@@ -157,5 +163,28 @@ void BM_Churn(benchmark::State& state) {
   state.SetItemsProcessed(state.iterations() * num_ops);
 }
 
-// iterate
+template <typename Map>
+void BM_Iterate(benchmark::State& state) {
+  auto n = static_cast<std::size_t>(state.range(0));
+  const auto present =
+      detail::make_keys<typename Map::key_type>(detail::kPresentRange, n, detail::kPresentSeed);
+
+  Map m;
+  for (const auto& k : present) {
+    m.try_emplace(k, 1);
+  }
+
+  typename Map::mapped_type sum{};
+  const std::size_t num_passes = detail::per_iter / n + 1;
+
+  for (auto _ : state) {
+    for (std::size_t i{}; i < num_passes; ++i) {
+      for (const auto& kv : m) {
+        sum += kv.second;
+      }
+    }
+    benchmark::DoNotOptimize(sum);
+  }
+  state.SetItemsProcessed(state.iterations() * num_passes * n);
+}
 // peak memory
